@@ -1,4 +1,6 @@
 #pragma once
+#include <QByteArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -21,6 +23,9 @@ class GameVariant;
 // keys, wrongly-typed values, and out-of-range values are reported as errors (with the
 // path to the offending key) and cause the import to fail as a whole.
 //
+// Settings files may contain // and /* */ comments and trailing commas ("JSON with
+// Comments", as VS Code calls it); use parse_document to read them.
+//
 namespace rvt::json {
    constexpr int format_version = 1;
 
@@ -42,4 +47,13 @@ namespace rvt::json {
    // Describes every key that export_variant can produce: its type, range or allowed
    // values, and (for arrays) item layout. Intended for tooling and AI agents.
    extern QJsonObject describe_schema();
+
+   // Parses JSON that may contain // and /* */ comments and trailing commas. Comments and
+   // trailing commas are blanked out with spaces first, so the offset in `error` still
+   // points at the right place in the original text.
+   extern QJsonDocument parse_document(const QByteArray& raw, QJsonParseError* error = nullptr);
+
+   // A readable description of a parse error: the message, plus the line and column
+   // (counted from 1) where it happened.
+   extern QString describe_parse_error(const QByteArray& raw, const QJsonParseError& error);
 }

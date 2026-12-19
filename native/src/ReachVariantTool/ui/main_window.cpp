@@ -434,10 +434,11 @@ void ReachVariantTool::importSettingsJSON() {
       return;
    }
    QJsonParseError parse_error;
-   auto doc = QJsonDocument::fromJson(file.readAll(), &parse_error);
+   const QByteArray raw = file.readAll();
+   auto doc = rvt::json::parse_document(raw, &parse_error); // comments and trailing commas allowed
    if (doc.isNull() || !doc.isObject()) {
       QMessageBox::warning(this, tr("Settings not imported"), doc.isNull()
-         ? tr("This file isn't valid JSON: %1 (at character %2).").arg(parse_error.errorString()).arg(parse_error.offset)
+         ? tr("This file isn't valid JSON: %1.").arg(rvt::json::describe_parse_error(raw, parse_error))
          : tr("This file doesn't hold settings: it must contain a JSON object."));
       return;
    }

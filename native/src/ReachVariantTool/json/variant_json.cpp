@@ -1938,7 +1938,63 @@ namespace rvt::json {
       d.props["rvt_version"]    = schema_simple("string", "Read-only: the RVT version that wrote the file.");
       visit_variant(d, variant, mp);
       QJsonObject out = d.as_object("ReachVariantTool game variant settings. Script code is not included: use --decompile / --recompile.");
-      out["import_semantics"] = "Patch: only keys that are present are changed. Unknown keys, bad types, and out-of-range values are errors, and the whole import fails. Keys starting with '$' are ignored.";
+      out["import_semantics"] = "Patch: only keys that are present are changed. Unknown keys, bad types, and out-of-range values are errors, and the whole import fails. Keys starting with '$' are ignored. Comments (// and /* */) and trailing commas are allowed.";
       return out;
+   }
+
+   extern QJsonDocument parse_document(const QByteArray& raw, QJsonParseError* error) {
+      //
+      // Blank out comments and trailing commas with spaces (keeping line breaks), so that
+      // QJsonDocument can read the rest and its error offsets still match the original.
+      // Only ASCII bytes are examined, so UTF-8 text is never split.
+      //
+      QByteArray text = raw;
+      const qsizetype size = text.size();
+      qsizetype last_comma = -1; // a comma that may turn out to be trailing
+      for (qsizetype i = 0; i < size;) {
+         char c = text[i];
+         if (c == '"') {
+            last_comma = -1;
+            for (++i; i < size && text[i] != '"'; )
+               i += (text[i] == '\\') ? 2 : 1;
+            ++i;
+         } else if (c == '/' && i + 1 < size && text[i + 1] == '/') {
+            for (; i < size && text[i] != '\n'; ++i)
+               text[i] = ' ';
+         } else if (c == '/' && i + 1 < size && text[i + 1] == '*') {
+            qsizetype end = text.indexOf("*/", i + 2);
+            end = (end < 0) ? size : end + 2;
+            for (; i < end; ++i)
+               if (text[i] != '\r' && text[i] != '\n')
+                  text[i] = ' ';
+         } else if (c == ',') {
+            last_comma = i++;
+         } else if (c == '}' || c == ']') {
+            if (last_comma >= 0)
+               text[last_comma] = ' ';
+            last_comma = -1;
+            ++i;
+         } else {
+            if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
+               last_comma = -1;
+            ++i;
+         }
+      }
+      return QJsonDocument::fromJson(text, error);
+   }
+
+   extern QString describe_parse_error(const QByteArray& raw, const QJsonParseError& error) {
+      int line   = 1;
+      int column = 1;
+      const qsizetype end = std::min<qsizetype>(error.offset, raw.size());
+      for (qsizetype i = 0; i < end; ++i) {
+         if (raw[i] == '\n') {
+            ++line;
+            column = 1;
+         } else if ((raw[i] & 0xC0) != 0x80) { // count characters, not UTF-8 continuation bytes
+            ++column;
+         }
+      }
+      return QString("%1 (line %2, column %3)").arg(error.errorString()).arg(line).arg(column);
    }
 }

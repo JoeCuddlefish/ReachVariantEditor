@@ -316,10 +316,10 @@ namespace rvt::headless {
                if (!read_file(path, raw, "import", "JSON file"))
                   return false;
                QJsonParseError parse_error;
-               auto doc = QJsonDocument::fromJson(raw, &parse_error);
+               auto doc = rvt::json::parse_document(raw, &parse_error); // comments and trailing commas allowed
                if (doc.isNull() || !doc.isObject()) {
                   QString msg = doc.isNull()
-                     ? QString("%1: invalid JSON at offset %2: %3").arg(to_qstring(path)).arg(parse_error.offset).arg(parse_error.errorString())
+                     ? QString("%1: invalid JSON: %2").arg(to_qstring(path)).arg(rvt::json::describe_parse_error(raw, parse_error))
                      : QString("%1: expected a JSON object").arg(to_qstring(path));
                   errors.append(msg);
                   ok = false;

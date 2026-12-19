@@ -36,7 +36,8 @@
             <dd>Applies settings from a JSON file in the format that <code>--export-json</code> 
             writes. Only the keys present in the file are changed, so a file can hold as little as 
             one setting. Unknown keys, values of the wrong type, and values out of range are errors, 
-            reported with their location in the file, and nothing is saved. This option can be given 
+            reported with their location in the file, and nothing is saved. The file may contain 
+            <code>//</code> and <code>/* */</code> comments and trailing commas. This option can be given 
             more than once; the files are applied in order. When combined with <code>--recompile</code>, 
             the variant's old script is cleared before the settings are applied, so that scripted 
             options, traits, and strings that the old script used can be replaced.</dd>
