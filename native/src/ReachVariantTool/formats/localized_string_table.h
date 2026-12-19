@@ -89,6 +89,15 @@ class ReachString : public indexed_list_item {
       }
       inline const language_list_t& languages() const noexcept { return this->strings; }
       //
+      // Some files omit (optional) localizations entirely, rather than storing an empty
+      // string for them. That distinction is preserved on save, so tools that round-trip
+      // string tables (e.g. JSON import/export) need to be able to read and set it.
+      //
+      inline bool has_localization(reach::language l) const noexcept {
+         return this->offsets[(int)l] != -1 || !this->strings[(int)l].empty();
+      }
+      void set_localization_present(reach::language, bool present) noexcept; // if absent, the localization is also emptied
+      //
       void set_content(reach::language, const std::string& text) noexcept;
       void set_content(reach::language, const char* text) noexcept;
       void set_content(reach::language, std::string&& text) noexcept;

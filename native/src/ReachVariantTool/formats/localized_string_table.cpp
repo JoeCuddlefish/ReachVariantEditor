@@ -137,6 +137,17 @@ void ReachString::set_content(reach::language lang, std::string&& text) noexcept
    std::swap(text, this->strings[(size_t)lang]);
    this->_set_dirty();
 }
+void ReachString::set_localization_present(reach::language lang, bool present) noexcept {
+   auto i = (size_t)lang;
+   if (present) {
+      if (this->offsets[i] == -1)
+         this->offsets[i] = 0; // any non-negative value means "present"; real offsets are assigned on save
+   } else {
+      this->strings[i].clear();
+      this->offsets[i] = -1;
+   }
+   this->_set_dirty();
+}
 bool ReachString::can_be_forge_label() const noexcept {
    auto& first = this->strings[0];
    for (size_t i = 1; i < reach::language_count; i++) {
