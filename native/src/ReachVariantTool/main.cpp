@@ -105,8 +105,12 @@ int main(int argc, char *argv[]) {
          rvt::print_cli_help();
          return 0;
       }
+      if (params.describe_json.enabled) {
+         QCoreApplication a(argc, argv);
+         return rvt::headless::describe_json(params);
+      }
       if (params.headless) {
-         if (params.operation == rvt::headless_operation::none) {
+         if (!params.has_operation()) {
             std::println(stderr, "You didn't specify an operation to perform.");
             return 1;
          }
@@ -117,26 +121,7 @@ int main(int argc, char *argv[]) {
 
          QCoreApplication a(argc, argv);
          load_inis();
-         
-         auto& editor  = ReachEditorState::get();
-         if (!rvt::headless::load_game_variant(params.game_variant.input)) {
-            return 1;
-         }
-
-         switch (params.operation) {
-            case rvt::headless_operation::recompile:
-               if (!rvt::headless::recompile(params))
-                  return 1;
-               {
-                  auto path = params.game_variant.output;
-                  if (path.empty())
-                     path = params.game_variant.input;
-               }
-               break;
-         }
-         if (!rvt::headless::save_game_variant(params))
-            return 1;
-         return 0;
+         return rvt::headless::run(params);
       }
    }
    if constexpr (is_console_application) {

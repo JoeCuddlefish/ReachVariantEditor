@@ -484,6 +484,9 @@
     <ClCompile Include="headless.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="json\variant_json.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="widgets\RVTArmorAbilityPicker.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -1270,6 +1273,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="headless.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="json\variant_json.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ui\megalo_syntax_highlighting\keywords.h">

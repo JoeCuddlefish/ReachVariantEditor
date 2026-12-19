@@ -185,6 +185,7 @@
     <ClCompile Include="game_variants\types\firefight.cpp" />
     <ClCompile Include="game_variants\types\multiplayer.cpp" />
     <ClCompile Include="headless.cpp" />
+    <ClCompile Include="json\variant_json.cpp" />
     <ClCompile Include="helpers\bitwriter.cpp" />
     <ClCompile Include="helpers\bytewriter.cpp" />
     <ClCompile Include="helpers\endianness.cpp" />
@@ -390,6 +391,7 @@
     <ClInclude Include="game_variants\types\firefight.h" />
     <ClInclude Include="game_variants\warnings.h" />
     <ClInclude Include="headless.h" />
+    <ClInclude Include="json\variant_json.h" />
     <ClInclude Include="helpers\bitarray.h" />
     <ClInclude Include="helpers\ini\change_callback.h" />
     <ClInclude Include="helpers\ini\file.h" />
