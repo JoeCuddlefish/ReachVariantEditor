@@ -509,14 +509,14 @@ void ReachVariantTool::hotReload() {
       return;
    auto result = rvt::hot_reload::send(*variant);
    if (!result.success) {
-      QMessageBox::warning(this, tr("Not sent to MCC"), result.error);
+      QMessageBox::warning(this, tr("Hot reload file not written"), result.error);
       return;
    }
    if (result.mcc_running)
-      this->statusBar()->showMessage(tr("Sent to MCC. In the game: open the pause menu, choose Hot Reload, and press OK."), 15000);
+      this->statusBar()->showMessage(tr("Written to MCC's hot reload folder. To load it, in the game: open the pause menu, choose Hot Reload, and press OK."), 15000);
    else
-      this->statusBar()->showMessage(tr("Sent to MCC's hot reload folder. MCC isn't running: launch it with Easy Anti-Cheat off, then use Hot Reload from the pause menu."), 15000);
-   this->setWindowTitle(tr("Sent to MCC!"));
+      this->statusBar()->showMessage(tr("Written to MCC's hot reload folder. MCC isn't running: launch it with Easy Anti-Cheat off, then use Hot Reload from the pause menu."), 15000);
+   this->setWindowTitle(tr("Ready to hot reload!"));
    this->flashTitleOnSaveTimer.start();
 }
 #pragma endregion

@@ -90,13 +90,13 @@ ScriptEditorPageScriptCode::ScriptEditorPageScriptCode(QWidget* parent) : QWidge
       auto variant = ReachEditorState::get().variant();
       auto result  = rvt::hot_reload::send(*variant);
       if (!result.success) {
-         QMessageBox::warning(this, tr("Compiled, but not sent to MCC"), tr("The compiled content has been applied, but it couldn't be sent to MCC:\n\n%1").arg(result.error));
+         QMessageBox::warning(this, tr("Compiled, but hot reload file not written"), tr("The compiled content has been applied, but it couldn't be written to MCC's hot reload folder:\n\n%1").arg(result.error));
          return;
       }
-      auto text = tr("The compiled content has been applied and sent to MCC.\n\n%1").arg(rvt::hot_reload::in_game_instructions());
+      auto text = tr("The compiled content has been applied and written to MCC's hot reload folder. To load it:\n\n%1").arg(rvt::hot_reload::in_game_instructions());
       if (!result.mcc_running)
          text += tr("\n\n(MCC isn't running right now.)");
-      QMessageBox::information(this, tr("Compiled and sent to MCC!"), text);
+      QMessageBox::information(this, tr("Ready to hot reload!"), text);
    });
    this->ui.buttonCompileHotReload->setEnabled(editor.variant() && rvt::hot_reload::can_send(*editor.variant()));
    QObject::connect(this->ui.compileLogFilterWarn, &QAbstractButton::toggled, [this](bool checked) {
