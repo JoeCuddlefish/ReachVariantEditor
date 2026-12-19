@@ -102,7 +102,12 @@ namespace cobb {
          remaining -= extra;
       }
       if (remaining > 0)
-         this->write(value, remaining, remaining);
+         //
+         // Recurse via _write, not write: the latter's third parameter is (is_signed), so
+         // passing (remaining) there would OR a sign bit into 64-bit values whose top bit
+         // is set (corrupting the top bit of each subsequent byte).
+         //
+         this->_write(value, remaining, remaining);
    }
    void bitwriter::write_compressed_float(float value, const int bitcount, float min, float max, bool is_signed, bool guarantee_exact_bounds) noexcept {
       //
