@@ -61,6 +61,9 @@
     <ClCompile Include="helpers\strings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="services\hot_reload.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="services\ini.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -919,6 +922,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="helpers\type_traits.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="services\hot_reload.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="services\ini.h">

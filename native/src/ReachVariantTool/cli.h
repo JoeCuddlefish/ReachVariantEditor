@@ -25,14 +25,15 @@ namespace rvt {
       std::filesystem::path decompile_output;
       std::filesystem::path report;                   // machine-readable summary of the run, as JSON
       bool no_save = false;
+      bool hot_reload = false;                        // send the result to MCC's hot reload folder
       std::optional<bool> inline_ifs;                 // overrides the "inline if-blocks" compiler setting from the INI
 
-      // Operations run in this order: load; import JSON; recompile; export JSON; decompile; save.
+      // Operations run in this order: load; import JSON; recompile; export JSON; decompile; save; hot reload.
       inline bool modifies_variant() const noexcept {
          return !this->megalo_source.empty() || !this->import_json.empty();
       }
       inline bool has_operation() const noexcept {
-         return this->modifies_variant() || !this->export_json.empty() || !this->decompile_output.empty() || !this->game_variant.outputs.empty();
+         return this->modifies_variant() || !this->export_json.empty() || !this->decompile_output.empty() || !this->game_variant.outputs.empty() || this->hot_reload;
       }
    };
 

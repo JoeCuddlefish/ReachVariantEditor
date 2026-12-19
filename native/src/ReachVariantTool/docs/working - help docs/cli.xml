@@ -28,8 +28,8 @@
       <h2>Operations</h2>
       <p>
          After <code>--headless path/to/variant</code>, any of these can be combined. They always 
-         run in this order: load; import settings; compile; export settings; decompile; save. If any 
-         operation fails, nothing is saved.
+         run in this order: load; import settings; compile; export settings; decompile; save; hot reload. If an 
+         operation fails, the ones after it don't run, so a failed import or compile saves nothing.
       </p>
       <dl>
          <dt><code>--import-json &lt;file&gt;</code></dt>
@@ -59,6 +59,13 @@
             <dd>Saves the result to this path instead of replacing the input. This option can be 
             given more than once. A path ending in <code>.mglo</code> saves a bare .mglo file, as used 
             by MCC's hot reload feature.</dd>
+         <dt><code>--hot-reload</code></dt>
+            <dd>After saving, sends the variant to MCC's hot reload folder as a bare .mglo file. In a 
+            custom game that uses this variant, open the pause menu, choose Hot Reload, and press OK to 
+            load it into the running game. This is meant for offline play with Easy Anti-Cheat 
+            disabled, and is refused while MCC is running alongside Easy Anti-Cheat. Nothing here 
+            reads or changes the game's memory. In the GUI, the same thing is <i>File &gt; Hot Reload 
+            in MCC</i> (F5) and the script editor's <i>Compile + Hot Reload</i> button.</dd>
          <dt><code>--no-save</code></dt>
             <dd>Never saves anything; useful for checking that a script compiles, or for exporting.</dd>
          <dt><code>--report &lt;file&gt;</code></dt>

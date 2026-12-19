@@ -228,6 +228,7 @@
     <ClCompile Include="ui\localized_string_editor.cpp" />
     <ClCompile Include="ui\localized_string_library.cpp" />
     <ClCompile Include="ui\main_window.cpp" />
+    <ClCompile Include="services\hot_reload.cpp" />
     <ClCompile Include="services\ini.cpp" />
     <ClCompile Include="ui\main_window\debug_helper_functions.cpp" />
     <ClCompile Include="ui\main_window\page_firefight_bonus_wave.cpp" />
@@ -546,6 +547,7 @@
     <ClInclude Include="helpers\strings.h" />
     <ClInclude Include="helpers\templating.h" />
     <ClInclude Include="helpers\type_traits.h" />
+    <ClInclude Include="services\hot_reload.h" />
     <ClInclude Include="services\ini.h" />
     <QtMoc Include="ui\script_editor\page_req_obj_types.h" />
     <QtMoc Include="ui\script_editor\bottom_bar.h" />

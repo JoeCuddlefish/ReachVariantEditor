@@ -19,6 +19,7 @@
 #include "./game_variants/components/megalo/decompiler/decompiler.h"
 #include "./game_variants/components/megalo/limits.h"
 #include "./json/variant_json.h"
+#include "./services/hot_reload.h"
 #include "./services/ini.h"
 
 namespace rvt::headless {
@@ -380,6 +381,22 @@ namespace rvt::headless {
             for (auto& path : outputs)
                if (!save_game_variant(path))
                   return false;
+         }
+
+         if (params.hot_reload) {
+            auto result = rvt::hot_reload::send(*variant);
+            report["hot_reload"] = QJsonObject{
+               { "success",     result.success },
+               { "path",        result.path },
+               { "mcc_running", result.mcc_running },
+               { "error",       result.error },
+            };
+            if (!result.success) {
+               fail("hot_reload", result.error);
+               return false;
+            }
+            std::println("Sent to MCC's hot reload folder: {}", result.path.toStdString());
+            std::println("{}", rvt::hot_reload::in_game_instructions().toStdString());
          }
          report_size(*variant);
          return true;

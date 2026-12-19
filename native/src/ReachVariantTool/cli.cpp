@@ -90,6 +90,10 @@ namespace rvt {
                this->no_save = true;
                continue;
             }
+            if (arg == "--hot-reload") {
+               this->hot_reload = true;
+               continue;
+            }
             if (arg == "--inline-ifs") {
                if (++i >= argc) {
                   this->has_error = true;
@@ -149,6 +153,10 @@ namespace rvt {
          "                               path ending in .mglo saves a bare .mglo file, as \n"
          "                               used by MCC's hot reload feature.\n"
          "   --no-save                   Never save (e.g. to check that a script compiles).\n"
+         "   --hot-reload                Sends the result to MCC's hot reload folder, so \n"
+         "                               that it can be loaded into a running custom game \n"
+         "                               from the pause menu. Offline use only: refused \n"
+         "                               while MCC is running with Easy Anti-Cheat.\n"
          "   --inline-ifs <on|off>       Overrides the compiler's \"inline if-blocks\" \n"
          "                               option for this run (by default, the setting \n"
          "                               saved by the editor's Options window is used). \n"
