@@ -395,6 +395,12 @@
     <addaction name="actionOpen"/>
     <addaction name="actionSave"/>
     <addaction name="actionSaveAs"/>
+    <addaction name="separator"/>
+    <addaction name="actionImportJSON"/>
+    <addaction name="actionExportJSON"/>
+    <addaction name="separator"/>
+    <addaction name="actionHotReload"/>
+    <addaction name="separator"/>
     <addaction name="actionExit"/>
    </widget>
    <widget class="QMenu" name="menuTools">
@@ -434,6 +440,33 @@
   <action name="actionSaveAs">
    <property name="text">
     <string>Save As...</string>
+   </property>
+  </action>
+  <action name="actionImportJSON">
+   <property name="text">
+    <string>Import Settings from JSON...</string>
+   </property>
+   <property name="toolTip">
+    <string>Apply settings from a JSON file, in the format that Export Settings writes. Only the settings in the file change.</string>
+   </property>
+  </action>
+  <action name="actionExportJSON">
+   <property name="text">
+    <string>Export Settings to JSON...</string>
+   </property>
+   <property name="toolTip">
+    <string>Write every setting except the script to a JSON file.</string>
+   </property>
+  </action>
+  <action name="actionHotReload">
+   <property name="text">
+    <string>Hot Reload in MCC</string>
+   </property>
+   <property name="toolTip">
+    <string>Send this game variant to MCC's hot reload folder, to load it into a running custom game from the pause menu. Offline use only.</string>
+   </property>
+   <property name="shortcut">
+    <string>F5</string>
    </property>
   </action>
   <action name="actionExit">

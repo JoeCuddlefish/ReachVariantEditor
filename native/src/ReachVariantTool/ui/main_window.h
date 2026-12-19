@@ -5,6 +5,7 @@
 #include <QTimer>
 #include "ui_main_window.h"
 
+class GameVariant;
 class ReachCGRespawnOptions;
 class ReachFirefightWaveTraits;
 class ReachLoadoutPalette;
@@ -34,6 +35,11 @@ class ReachVariantTool : public QMainWindow {
       //
       void saveFile();
       void saveFileAs();
+      //
+      void adoptVariant(GameVariant*, const QString& fileName); // show a newly loaded variant
+      void importSettingsJSON();
+      void exportSettingsJSON();
+      void hotReload();
       //
       void onSelectedPageChanged(QTreeWidgetItem* current, QTreeWidgetItem* previous);
       //

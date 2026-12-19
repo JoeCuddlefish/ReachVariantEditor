@@ -26,6 +26,7 @@ class ScriptEditorPageScriptCode : public QWidget {
       log_t _lastErrors;
       log_t _lastFatals;
       
+      bool compileCode(); // returns true if the code compiled and was applied
       void updateLog(Compiler&);
       void redrawLog();
 

@@ -5,6 +5,9 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QProcess>
@@ -25,6 +28,8 @@
 #include "../helpers/steam.h"
 #include "../helpers/stream.h"
 #include "../helpers/qt/tree_widget.h"
+#include "../json/variant_json.h"
+#include "../services/hot_reload.h"
 #include "../services/ini.h"
 
 #include "options_window.h"
@@ -193,6 +198,9 @@ ReachVariantTool::ReachVariantTool(QWidget *parent) : QMainWindow(parent) {
    //
    this->ui.actionSave->setEnabled(false);
    this->ui.actionSaveAs->setEnabled(false);
+   this->ui.actionImportJSON->setEnabled(false);
+   this->ui.actionExportJSON->setEnabled(false);
+   this->ui.actionHotReload->setEnabled(false);
    QObject::connect(this->ui.actionNewMP, &QAction::triggered, this, [this]() {
       this->openFile(":/ReachVariantTool/gametype_files/blank_mp.bin");
    });
@@ -205,6 +213,9 @@ ReachVariantTool::ReachVariantTool(QWidget *parent) : QMainWindow(parent) {
    QObject::connect(this->ui.actionOpen,    &QAction::triggered, this, QOverload<>::of(&ReachVariantTool::openFile));
    QObject::connect(this->ui.actionSave,    &QAction::triggered, this, &ReachVariantTool::saveFile);
    QObject::connect(this->ui.actionSaveAs,  &QAction::triggered, this, &ReachVariantTool::saveFileAs);
+   QObject::connect(this->ui.actionImportJSON, &QAction::triggered, this, &ReachVariantTool::importSettingsJSON);
+   QObject::connect(this->ui.actionExportJSON, &QAction::triggered, this, &ReachVariantTool::exportSettingsJSON);
+   QObject::connect(this->ui.actionHotReload,  &QAction::triggered, this, &ReachVariantTool::hotReload);
    QObject::connect(this->ui.actionExit, SIGNAL(triggered()), QApplication::instance(), SLOT(quit()));
    QObject::connect(this->ui.actionOptions, &QAction::triggered, &ProgramOptionsDialog::get(), &ProgramOptionsDialog::open);
    QObject::connect(this->ui.actionEditScript, &QAction::triggered, [this]() {
@@ -371,6 +382,10 @@ void ReachVariantTool::openFile(QString fileName) {
          }
       }
    }
+   this->adoptVariant(variant, fileName);
+}
+void ReachVariantTool::adoptVariant(GameVariant* variant, const QString& fileName) {
+   auto& editor = ReachEditorState::get();
    editor.takeVariant(variant, fileName.toStdWString().c_str());
    {
       auto i = this->ui.MainTreeview->currentIndex();
@@ -394,6 +409,114 @@ void ReachVariantTool::saveFileAs() {
    bool result = ReachEditorState::get().saveVariant(this, true);
    if (result)
       this->flashTitleOnSave();
+}
+//
+namespace {
+   QString _bulleted(const QStringList& items, qsizetype max = 20) {
+      QString text = " - " + items.mid(0, max).join("\n - ");
+      if (items.size() > max)
+         text += QObject::tr("\n...and %1 more.").arg(items.size() - max);
+      return text;
+   }
+}
+void ReachVariantTool::importSettingsJSON() {
+   auto& editor  = ReachEditorState::get();
+   auto  variant = editor.variant();
+   if (!variant || !variant->get_multiplayer_data())
+      return;
+   QString fileName = QFileDialog::getOpenFileName(this, tr("Import Settings from JSON"), this->lastFileDirectory, tr("JSON Settings (*.json);;All Files (*)"));
+   if (fileName.isEmpty())
+      return;
+   this->lastFileDirectory = QDir().absoluteFilePath(fileName);
+   QFile file(fileName);
+   if (!file.open(QIODevice::ReadOnly)) {
+      QMessageBox::information(this, tr("Unable to open file"), tr("An error occurred while trying to open this file.\n\nWindows error text:\n%1").arg(file.errorString()));
+      return;
+   }
+   QJsonParseError parse_error;
+   auto doc = QJsonDocument::fromJson(file.readAll(), &parse_error);
+   if (doc.isNull() || !doc.isObject()) {
+      QMessageBox::warning(this, tr("Settings not imported"), doc.isNull()
+         ? tr("This file isn't valid JSON: %1 (at character %2).").arg(parse_error.errorString()).arg(parse_error.offset)
+         : tr("This file doesn't hold settings: it must contain a JSON object."));
+      return;
+   }
+   //
+   // Import into a copy, so that nothing changes unless the whole import succeeds.
+   //
+   GameVariantSaveProcess save_process;
+   variant->write(save_process);
+   auto copy = new GameVariant();
+   if (!copy->read(save_process.writer.bytes.data(), save_process.writer.bytes.get_bytespan())) {
+      delete copy;
+      QMessageBox::warning(this, tr("Settings not imported"), tr("Unable to make a working copy of the game variant to import into."));
+      return;
+   }
+   rvt::json::report report;
+   if (!rvt::json::import_variant(*copy, doc.object(), report)) {
+      delete copy;
+      QMessageBox::warning(this, tr("Settings not imported"), tr("Nothing was changed. The file has these problems:\n\n%1").arg(_bulleted(report.errors)));
+      return;
+   }
+   std::wstring path = editor.variantFilePath(); // copied, because adopting the new variant replaces it
+   this->adoptVariant(copy, QString::fromStdWString(path));
+   QString text = tr("The settings were imported. Save the game variant to keep them.");
+   if (!report.warnings.isEmpty())
+      text += tr("\n\nNotes:\n%1").arg(_bulleted(report.warnings));
+   QMessageBox::information(this, tr("Settings imported"), text);
+}
+void ReachVariantTool::exportSettingsJSON() {
+   auto& editor  = ReachEditorState::get();
+   auto  variant = editor.variant();
+   if (!variant || !variant->get_multiplayer_data())
+      return;
+   QString suggested;
+   {
+      QString current = QString::fromWCharArray(editor.variantFilePath());
+      if (current.isEmpty() || current.startsWith(':')) { // a new file, loaded from a Qt resource
+         editor.getDefaultSaveDirectory(suggested);
+         suggested = QDir(suggested).filePath("settings.json");
+      } else {
+         QFileInfo info(current);
+         suggested = info.absoluteDir().filePath(info.completeBaseName() + ".json");
+      }
+   }
+   QString fileName = QFileDialog::getSaveFileName(this, tr("Export Settings to JSON"), suggested, tr("JSON Settings (*.json);;All Files (*)"));
+   if (fileName.isEmpty())
+      return;
+   QJsonObject out;
+   rvt::json::report report;
+   if (!rvt::json::export_variant(*variant, out, report)) {
+      QMessageBox::warning(this, tr("Settings not exported"), _bulleted(report.errors));
+      return;
+   }
+   QSaveFile file(fileName);
+   if (!file.open(QIODevice::WriteOnly)) {
+      QMessageBox::information(this, tr("Unable to open file for writing"), file.errorString());
+      return;
+   }
+   file.write(QJsonDocument(out).toJson(QJsonDocument::Indented));
+   if (!file.commit()) {
+      QMessageBox::information(this, tr("Unable to save file"), file.errorString());
+      return;
+   }
+   this->statusBar()->showMessage(tr("Settings exported to %1").arg(QDir::toNativeSeparators(fileName)), 8000);
+}
+void ReachVariantTool::hotReload() {
+   auto variant = ReachEditorState::get().variant();
+   if (!variant)
+      return;
+   auto result = rvt::hot_reload::send(*variant);
+   if (!result.success) {
+      QMessageBox::warning(this, tr("Not sent to MCC"), result.error);
+      return;
+   }
+   if (result.mcc_running)
+      this->statusBar()->showMessage(tr("Sent to MCC. In the game: open the pause menu, choose Hot Reload, and press OK."), 15000);
+   else
+      this->statusBar()->showMessage(tr("Sent to MCC's hot reload folder. MCC isn't running: launch it with Easy Anti-Cheat off, then use Hot Reload from the pause menu."), 15000);
+   this->setWindowTitle(tr("Sent to MCC!"));
+   this->flashTitleOnSaveTimer.start();
 }
 #pragma endregion
 
@@ -936,7 +1059,16 @@ void ReachVariantTool::updateSaveMenuItems() {
    if (!editor.variant()) {
       this->ui.actionSave->setEnabled(false);
       this->ui.actionSaveAs->setEnabled(false);
+      this->ui.actionImportJSON->setEnabled(false);
+      this->ui.actionExportJSON->setEnabled(false);
+      this->ui.actionHotReload->setEnabled(false);
       return;
+   }
+   {
+      bool megalo = editor.variant()->get_multiplayer_data() != nullptr; // JSON covers multiplayer and Forge variants
+      this->ui.actionImportJSON->setEnabled(megalo);
+      this->ui.actionExportJSON->setEnabled(megalo);
+      this->ui.actionHotReload->setEnabled(rvt::hot_reload::can_send(*editor.variant()));
    }
    //
    bool is_resource = false;

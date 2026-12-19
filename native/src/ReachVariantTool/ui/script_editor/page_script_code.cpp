@@ -8,6 +8,7 @@
 #include "../../editor_state.h"
 #include "../../game_variants/components/megalo/decompiler/decompiler.h"
 #include "../megalo_syntax_highlighting/highlighter.h"
+#include "../../services/hot_reload.h"
 #include "../../services/ini.h"
 
 namespace {
@@ -80,41 +81,24 @@ ScriptEditorPageScriptCode::ScriptEditorPageScriptCode(QWidget* parent) : QWidge
       this->ui.textEditor->setPlainText(decompiler.current_content);
    });
    QObject::connect(this->ui.buttonCompile, &QPushButton::clicked, [this]() {
-      auto& editor = ReachEditorState::get();
-      auto  variant = editor.variant();
-      if (!variant)
-         return;
-      auto mp = variant->get_multiplayer_data();
-      if (!mp)
-         return;
-      auto code = this->ui.textEditor->toPlainText();
-      if (code.trimmed().isEmpty()) {
-         if (!mp->scriptContent.triggers.empty()) {
-            auto choice = QMessageBox::question(this, tr("Are you sure?"), tr("This game variant currently has script content. Compiling an empty variant will clear all script data. Are you sure you wish to proceed?"), QMessageBox::StandardButton::No | QMessageBox::StandardButton::Yes, QMessageBox::StandardButton::No);
-            if (choice == QMessageBox::StandardButton::No)
-               return;
-         }
-      }
-      //
-      Megalo::Compiler compiler(*mp);
-      compiler.parse(code);
-      //
-      this->updateLog(compiler);
-      if (!compiler.has_errors()) {
-         auto& unresolved_str = compiler.get_unresolved_string_references();
-         if (unresolved_str.size()) {
-            if (!CompilerUnresolvedStringsDialog::handleCompiler(this, compiler)) {
-               QMessageBox::information(this, tr("Unable to commit the compiled data"), tr("Unresolved string references were not handled."));
-               this->_lastFatals.emplace_back(tr("Unable to commit the compiled data. Unresolved string references were not handled."), pos_t(-1, -1, -1));
-               this->redrawLog();
-               return;
-            }
-         }
-         compiler.apply();
-         emit ReachEditorState::get().variantRecompiled(variant);
+      if (this->compileCode())
          QMessageBox::information(this, tr("Compiled contents applied!"), tr("The compiled content has been applied."));
-      }
    });
+   QObject::connect(this->ui.buttonCompileHotReload, &QPushButton::clicked, [this]() {
+      if (!this->compileCode())
+         return;
+      auto variant = ReachEditorState::get().variant();
+      auto result  = rvt::hot_reload::send(*variant);
+      if (!result.success) {
+         QMessageBox::warning(this, tr("Compiled, but not sent to MCC"), tr("The compiled content has been applied, but it couldn't be sent to MCC:\n\n%1").arg(result.error));
+         return;
+      }
+      auto text = tr("The compiled content has been applied and sent to MCC.\n\n%1").arg(rvt::hot_reload::in_game_instructions());
+      if (!result.mcc_running)
+         text += tr("\n\n(MCC isn't running right now.)");
+      QMessageBox::information(this, tr("Compiled and sent to MCC!"), text);
+   });
+   this->ui.buttonCompileHotReload->setEnabled(editor.variant() && rvt::hot_reload::can_send(*editor.variant()));
    QObject::connect(this->ui.compileLogFilterWarn, &QAbstractButton::toggled, [this](bool checked) {
       this->redrawLog();
    });
@@ -160,6 +144,42 @@ ScriptEditorPageScriptCode::ScriptEditorPageScriptCode(QWidget* parent) : QWidge
          return;
       this->jumpToLogItem(*item);
    });
+}
+bool ScriptEditorPageScriptCode::compileCode() {
+   auto& editor = ReachEditorState::get();
+   auto  variant = editor.variant();
+   if (!variant)
+      return false;
+   auto mp = variant->get_multiplayer_data();
+   if (!mp)
+      return false;
+   auto code = this->ui.textEditor->toPlainText();
+   if (code.trimmed().isEmpty()) {
+      if (!mp->scriptContent.triggers.empty()) {
+         auto choice = QMessageBox::question(this, tr("Are you sure?"), tr("This game variant currently has script content. Compiling an empty variant will clear all script data. Are you sure you wish to proceed?"), QMessageBox::StandardButton::No | QMessageBox::StandardButton::Yes, QMessageBox::StandardButton::No);
+         if (choice == QMessageBox::StandardButton::No)
+            return false;
+      }
+   }
+   //
+   Megalo::Compiler compiler(*mp);
+   compiler.parse(code);
+   //
+   this->updateLog(compiler);
+   if (compiler.has_errors())
+      return false;
+   auto& unresolved_str = compiler.get_unresolved_string_references();
+   if (unresolved_str.size()) {
+      if (!CompilerUnresolvedStringsDialog::handleCompiler(this, compiler)) {
+         QMessageBox::information(this, tr("Unable to commit the compiled data"), tr("Unresolved string references were not handled."));
+         this->_lastFatals.emplace_back(tr("Unable to commit the compiled data. Unresolved string references were not handled."), pos_t(-1, -1, -1));
+         this->redrawLog();
+         return false;
+      }
+   }
+   compiler.apply();
+   emit ReachEditorState::get().variantRecompiled(variant);
+   return true;
 }
 void ScriptEditorPageScriptCode::updateLog(Compiler& compiler) {
    this->_lastNotices  = compiler.get_notices();
