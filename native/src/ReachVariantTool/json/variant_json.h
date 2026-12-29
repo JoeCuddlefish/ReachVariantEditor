@@ -27,7 +27,9 @@ class GameVariant;
 // Comments", as VS Code calls it); use parse_document to read them.
 //
 namespace rvt::json {
-   constexpr int format_version = 1;
+   // 1: the names of a scripted stat's `sort_order` were one step off.
+   // 2: they match RVT's window and the game.
+   constexpr int format_version = 2;
 
    struct report {
       QStringList errors;

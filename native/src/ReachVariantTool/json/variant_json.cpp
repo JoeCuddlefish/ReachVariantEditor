@@ -101,7 +101,8 @@ namespace rvt::json {
       RVT_ENUM(E_spartan_or_elite, {0, "spartan"}, {1, "elite"})
       RVT_ENUM(E_map_permission_type, {0, "only_these_maps"}, {1, "never_these_maps"})
       RVT_ENUM(E_stat_format, {0, "number"}, {1, "number_with_sign"}, {2, "percentage"}, {3, "time"})
-      RVT_ENUM(E_stat_sort, {-1, "ascending"}, {0, "ignored"}, {1, "descending"}, {2, "obsolete_2"}, {3, "ascending"}) // the game reads 2 bits, so -1 and 3 are the same value
+      RVT_ENUM(E_stat_sort, {0, "ascending"}, {1, "ignored"}, {2, "descending"}, {3, "unused"})
+      RVT_ENUM(E_stat_sort_format_1, {-1, "ascending"}, {0, "ignored"}, {1, "descending"}, {2, "obsolete_2"}, {3, "ascending"}) // one step off; see format_version
       RVT_ENUM(E_const_team, {-1, "none"}, {0, "team_1"}, {1, "team_2"}, {2, "team_3"}, {3, "team_4"}, {4, "team_5"}, {5, "team_6"}, {6, "team_7"}, {7, "team_8"}, {8, "neutral"})
       RVT_ENUM(E_content_type, {-1, "none"}, {0, "dlc"}, {1, "campaign_save"}, {2, "screenshot"}, {3, "film"}, {4, "film_clip"}, {5, "map_variant"}, {6, "game_variant"}, {7, "playlist"})
       RVT_ENUM(E_game_mode, {0, "none"}, {1, "campaign"}, {2, "firefight"}, {3, "matchmaking"}, {4, "forge"}, {5, "theater"})
@@ -254,6 +255,10 @@ namespace rvt::json {
          // to remove".
          //
          int64_t string_truncate_to = -1;
+         //
+         // Whether the names of `sort_order` are those of format version 1.
+         //
+         bool format_1_stat_sort = false;
       };
 
       class importer;
@@ -532,7 +537,7 @@ namespace rvt::json {
                   this->error(p, QString("value %1 doesn't fit in %2 bits; names: %3").arg(n).arg(bits).arg(QString::fromUtf8(QJsonDocument(e.names()).toJson(QJsonDocument::Compact))));
                   return;
                }
-               v = (E)n;
+               v = (E)(n & mask);
             }
             void f32(const char* key, float& v, float lo = -INFINITY, float hi = INFINITY, const char* note = nullptr) {
                QJsonValue j;
@@ -1351,7 +1356,7 @@ namespace rvt::json {
          v.indexed_list("stats", sc.stats, [&](V& v, ReachMegaloGameStat& s) {
             strref(v, "name", s.name, false);
             v.plain_enum("format",     s.format,    2, E_stat_format());
-            v.plain_enum("sort_order", s.sortOrder, 2, E_stat_sort());
+            v.plain_enum("sort_order", s.sortOrder, 2, v.st.format_1_stat_sort ? E_stat_sort_format_1() : E_stat_sort(), "Named as on RVT's Scripted Stats page. Bungie's own scripts write -1 for ascending, 0 for ignored, and 1 for descending.");
             v.field("group_by_team", s.groupByTeam);
          }, "Scripted stats (script_stat[n]).");
          v.indexed_list("widgets", sc.widgets, [&](V& v, Megalo::HUDWidgetDeclaration& w) {
@@ -1841,6 +1846,22 @@ namespace rvt::json {
          v.object("advanced", [&](V& v) { visit_advanced(v, gv, mp); }, "File-level data that the GUI doesn't expose, needed to reproduce a file exactly.");
       }
       #pragma endregion
+
+      //
+      // Format version 1 named every value of a stat's `sort_order` one step off: what it called 
+      // "descending" is what the game and RVT's window call Ignored. Those files must keep giving 
+      // the same gametype. A file without a version is read with the current names, unless it has 
+      // a name that only version 1 used.
+      //
+      bool uses_format_1_stat_sort(const QJsonObject& in) {
+         auto version = in.constFind("format_version");
+         if (version != in.constEnd())
+            return version->toInt(format_version) < 2;
+         for (const auto& stat : in.value("script").toObject().value("stats").toArray())
+            if (stat.toObject().value("sort_order").toString().trimmed().compare("obsolete_2", Qt::CaseInsensitive) == 0)
+               return true;
+         return false;
+      }
    }
 
    extern bool export_variant(GameVariant& variant, QJsonObject& out, report& rep) {
@@ -1866,13 +1887,14 @@ namespace rvt::json {
          return false;
       }
       state st = { variant, *mp, rep };
+      st.format_1_stat_sort = uses_format_1_stat_sort(in);
       importer im(st, in, QString());
       {
          QJsonValue v;
          if (im.take("format", v) && v.toString() != "rvt-gametype-json")
             im.error("format", "expected \"rvt-gametype-json\"");
          if (im.take("format_version", v) && v.toInt() > format_version)
-            im.error("format_version", QString("this file uses format version %1, but this build of RVT only understands up to version %2").arg(v.toInt()).arg(format_version));
+            im.error("format_version", QString("this file uses format version %1, but this build of RVT only understands up to version %2. A newer build is needed").arg(v.toInt()).arg(format_version));
          im.accept_read_only("rvt_version");
       }
       size_t old_option_count = mp->scriptData.options.size();
@@ -1934,10 +1956,11 @@ namespace rvt::json {
       state st = { variant, mp, rep };
       describer d(st);
       d.props["format"]         = schema_simple("string", "Always \"rvt-gametype-json\".");
-      d.props["format_version"] = schema_simple("integer", "Currently 1.");
+      d.props["format_version"] = schema_simple("integer", "Currently 2. In files with 1, the names of a stat's sort_order were one step off (\"descending\" was saved as ignored), and they are still read that way. A file without a version is read with the current names.");
       d.props["rvt_version"]    = schema_simple("string", "Read-only: the RVT version that wrote the file.");
       visit_variant(d, variant, mp);
       QJsonObject out = d.as_object("ReachVariantTool game variant settings. Script code is not included: use --decompile / --recompile.");
+      out["format_version"]   = format_version;
       out["import_semantics"] = "Patch: only keys that are present are changed. Unknown keys, bad types, and out-of-range values are errors, and the whole import fails. Keys starting with '$' are ignored. Comments (// and /* */) and trailing commas are allowed.";
       return out;
    }

@@ -16,15 +16,15 @@ class ReachMegaloGameStat : public indexed_list_item {
          percentage,
          time,
       };
-      enum class Sort : int8_t {
-         ascending = -1,
+      enum class Sort : uint8_t { // as stored; Bungie's scripts write these as -1, 0, 1
+         ascending,
          ignored,
          descending,
-         obsolete_2,
+         unused_3,
       };
       MegaloStringRef name;
       Format format      = Format::number;
-      Sort   sortOrder   = Sort::ascending;
+      Sort   sortOrder   = Sort::ignored; // most of Bungie's stats
       bool   groupByTeam = false;
       //
       void read(cobb::ibitreader&, GameVariantDataMultiplayer&) noexcept;
